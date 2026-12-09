@@ -46,8 +46,8 @@ import com.example.mathapp2.ui.navigation.DrawerItem
 import com.example.mathapp2.ui.screens.AboutScreen
 import com.example.mathapp2.ui.screens.CalculatorScreen
 import com.example.mathapp2.ui.screens.GeometryScreen
+import com.example.mathapp2.ui.screens.ScientificCalculatorScreen
 import com.example.mathapp2.ui.screens.UnitConverterScreen
-import com.example.mathapp2.ui.screens.UtilitiesScreen
 import com.example.mathapp2.ui.theme.MathApp2Theme
 import kotlinx.coroutines.launch
 
@@ -112,7 +112,7 @@ fun MathAppContent() {
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    text = if (currentItem == DrawerItem.CALCULATOR) "Calculadora" else currentItem.title,
+                                    text = if (currentItem == DrawerItem.CALCULATOR) "MathApp" else currentItem.title,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -148,7 +148,7 @@ fun MathAppContent() {
                 DrawerItem.CALCULATOR -> CalculatorScreen(modifier = modifier)
                 DrawerItem.UNIT_CONVERTER -> UnitConverterScreen(modifier = modifier)
                 DrawerItem.GEOMETRY -> GeometryScreen(modifier = modifier)
-                DrawerItem.UTILITIES -> UtilitiesScreen(modifier = modifier)
+                DrawerItem.SCIENTIFIC -> ScientificCalculatorScreen(modifier = modifier)
                 DrawerItem.ABOUT -> AboutScreen(modifier = modifier)
             }
         }

@@ -28,6 +28,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.math.BigInteger
 import java.util.Locale
+import java.util.TreeSet
+import kotlin.math.abs
 
 @Composable
 fun UtilitiesScreen(modifier: Modifier = Modifier) {
@@ -52,14 +54,20 @@ private fun PrimeCheckerCard() {
     val num = inputStr.toLongOrNull()
     val resultText = when {
         num == null -> "Ingresa un número entero válido"
-        num <= 1 -> "$num NO es primo"
         else -> {
-            val isPrime = checkIsPrime(num)
-            if (isPrime) {
-                "✅ ¡$num es un Número Primo!"
+            val isEven = abs(num) % 2L == 0L
+            val parityStr = if (isEven) "PAR" else "IMPAR"
+
+            if (num <= 1) {
+                "$num es $parityStr (no es primo ni compuesto)"
             } else {
-                val factors = getFactors(num)
-                "❌ $num NO es primo (Factores: ${factors.joinToString(", ")})"
+                val isPrime = checkIsPrime(num)
+                if (isPrime) {
+                    "✅ ¡$num es IMPAR y PRIMO!"
+                } else {
+                    val factors = getFactors(num)
+                    "❌ $num es $parityStr y COMPUESTO (Factores: ${factors.joinToString(", ")})"
+                }
             }
         }
     }
@@ -70,7 +78,7 @@ private fun PrimeCheckerCard() {
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = "1. Comprobador de Números Primos",
+                text = "1. Comprobador de Números Primos y Paridad",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -150,8 +158,10 @@ private fun GcdLcmCard() {
 
     val resultText = if (numA != null && numB != null && numA > 0 && numB > 0) {
         val gcd = findGCD(numA, numB)
-        val lcm = (numA / gcd) * numB
-        "MCD = $gcd  |  MCM = $lcm"
+        val lcmBig = BigInteger.valueOf(numA)
+            .divide(BigInteger.valueOf(gcd))
+            .multiply(BigInteger.valueOf(numB))
+        "MCD = $gcd  |  MCM = $lcmBig"
     } else {
         "Ingresa enteros positivos A y B"
     }
@@ -261,14 +271,18 @@ private fun checkIsPrime(n: Long): Boolean {
 }
 
 private fun getFactors(n: Long): List<Long> {
-    val factors = mutableListOf<Long>()
-    for (i in 1..minOf(n, 1000L)) {
-        if (n % i == 0L) {
-            factors.add(i)
-            if (factors.size >= 8) break
+    val absN = abs(n)
+    if (absN <= 1) return listOf(absN)
+    val factorSet = TreeSet<Long>()
+    var i = 1L
+    while (i * i <= absN && factorSet.size < 12) {
+        if (absN % i == 0L) {
+            factorSet.add(i)
+            factorSet.add(absN / i)
         }
+        i++
     }
-    return factors
+    return factorSet.toList().sorted()
 }
 
 private fun calculateFactorial(n: Int): String {
@@ -280,8 +294,8 @@ private fun calculateFactorial(n: Int): String {
 }
 
 private fun findGCD(a: Long, b: Long): Long {
-    var x = a
-    var y = b
+    var x = abs(a)
+    var y = abs(b)
     while (y != 0L) {
         val temp = y
         y = x % y

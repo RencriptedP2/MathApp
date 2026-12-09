@@ -14,9 +14,14 @@ enum class DrawerItem(
     val icon: ImageVector
 ) {
     CALCULATOR(
-        title = "Calculadora",
+        title = "Calculadora Estándar",
         description = "Básica con historial",
         icon = Icons.Default.Calculate
+    ),
+    SCIENTIFIC(
+        title = "Calculadora Científica",
+        description = "Trigonometría, logaritmos y potencias",
+        icon = Icons.Default.Functions
     ),
     UNIT_CONVERTER(
         title = "Convertidor de Unidades",
@@ -27,11 +32,6 @@ enum class DrawerItem(
         title = "Geometría",
         description = "Área y perímetro de figuras",
         icon = Icons.Default.SquareFoot
-    ),
-    UTILITIES(
-        title = "Utilidades Matemáticas",
-        description = "Primos, factorial, MCD y MCM",
-        icon = Icons.Default.Functions
     ),
     ABOUT(
         title = "Acerca de Suma",

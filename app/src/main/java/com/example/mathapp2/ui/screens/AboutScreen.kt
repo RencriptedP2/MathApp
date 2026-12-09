@@ -81,54 +81,6 @@ fun AboutScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        // Extensibility Architecture Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Menu,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = "Navegación Modular Extensible",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text(
-                    text = "Esta aplicación está diseñada con una arquitectura modular para incorporar nuevas herramientas matemáticas fácilmente:",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                FeaturePoint(
-                    icon = Icons.Default.Code,
-                    title = "Navegación Limpia con Drawer",
-                    description = "Usa ModalNavigationDrawer de Jetpack Compose y estados de menú extensibles."
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                FeaturePoint(
-                    icon = Icons.Default.AddCircle,
-                    title = "Futuros Módulos",
-                    description = "Preparado para añadir Graficador 2D, Solvador de Matrices, Matemáticas Financieras y Trigonometría."
-                )
-            }
-        }
-
         // Current Features Included Card
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -144,10 +96,10 @@ fun AboutScreen(modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(text = "• Calculadora básica y con evaluación de variables", style = MaterialTheme.typography.bodyMedium)
+                Text(text = "• Calculadora básica", style = MaterialTheme.typography.bodyMedium)
                 Text(text = "• Convertidor de Unidades (Longitud, Peso, Temperatura)", style = MaterialTheme.typography.bodyMedium)
                 Text(text = "• Geometría (Rectángulo, Círculo, Triángulo)", style = MaterialTheme.typography.bodyMedium)
-                Text(text = "• Utilidades Matemáticas (Primos, Factorial, MCD, MCM, Estadística)", style = MaterialTheme.typography.bodyMedium)
+                Text(text = "• Calculadora Científica (Trigonometría, Logaritmos, Potencias)", style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

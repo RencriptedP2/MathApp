@@ -96,7 +96,7 @@ fun UnitConverterScreen(modifier: Modifier = Modifier) {
             value = inputValue,
             onValueChange = { inputValue = it },
             label = { Text("Valor de entrada") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)

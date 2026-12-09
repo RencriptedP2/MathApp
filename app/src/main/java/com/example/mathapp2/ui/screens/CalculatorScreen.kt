@@ -20,6 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.History
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -32,6 +34,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,11 +45,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mathapp2.util.EvalResult
 import com.example.mathapp2.util.ExpressionEvaluator
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 data class CalculationHistoryItem(
@@ -57,8 +63,25 @@ data class CalculationHistoryItem(
 @Composable
 fun CalculatorScreen(modifier: Modifier = Modifier) {
     var expression by remember { mutableStateOf("") }
-    var result by remember { mutableStateOf("0") }
-    var lastEvaluated by remember { mutableStateOf(false) }
+    var topDisplayText by remember { mutableStateOf("") }
+    var mainDisplayText by remember { mutableStateOf("0") }
+    var isEvaluated by remember { mutableStateOf(false) }
+
+    // Last operation state for repeated '=' (Enter) operations
+    var lastOperator by remember { mutableStateOf<String?>(null) }
+    var lastOperand by remember { mutableStateOf<String?>(null) }
+
+    // Scroll states to automatically follow text as it's typed off-screen
+    val mainScrollState = rememberScrollState()
+    val topScrollState = rememberScrollState()
+
+    LaunchedEffect(mainDisplayText) {
+        mainScrollState.scrollTo(mainScrollState.maxValue)
+    }
+
+    LaunchedEffect(topDisplayText) {
+        topScrollState.scrollTo(topScrollState.maxValue)
+    }
 
     // Memory State (MC, MR, M+, M-, MS)
     var memoryValue by remember { mutableStateOf<Double?>(null) }
@@ -75,63 +98,183 @@ fun CalculatorScreen(modifier: Modifier = Modifier) {
         }
     }
 
+    fun evaluateFullExpression(expr: String): String {
+        val trimmed = expr.trim()
+        if (trimmed.isEmpty()) return "0"
+        return try {
+            val res = ExpressionEvaluator.evaluate(trimmed, emptyMap())
+            when (res) {
+                is EvalResult.Success -> formatFullOrScientificNumber(res.resultValue)
+                is EvalResult.DivisionByZero -> "Error (div entre 0)"
+                is EvalResult.Error -> "Error"
+            }
+        } catch (_: Exception) {
+            "Error"
+        }
+    }
+
+    fun tryEvaluateToDouble(expr: String): Double? {
+        val trimmed = expr.trim()
+        if (trimmed.isEmpty()) return null
+        return try {
+            val res = ExpressionEvaluator.evaluate(trimmed, emptyMap())
+            if (res is EvalResult.Success) res.resultValue else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun getDisplayDoubleValue(): Double {
+        return if (isEvaluated) {
+            mainDisplayText.toDoubleOrNull() ?: 0.0
+        } else {
+            tryEvaluateToDouble(expression)
+                ?: expression.toDoubleOrNull()
+                ?: tryEvaluateToDouble(mainDisplayText)
+                ?: mainDisplayText.toDoubleOrNull()
+                ?: 0.0
+        }
+    }
+
     fun applyUnaryFunction(type: String) {
-        val currentVal = (if (lastEvaluated) result else tryEvaluate(expression)).toDoubleOrNull()
-            ?: (expression.toDoubleOrNull() ?: 0.0)
+        val targetVal = if (isEvaluated) {
+            mainDisplayText.toDoubleOrNull()
+        } else {
+            tryEvaluateToDouble(expression) ?: expression.toDoubleOrNull() ?: mainDisplayText.toDoubleOrNull()
+        } ?: 0.0
 
         val newResultVal = when (type) {
-            "1/x" -> if (currentVal == 0.0) null else 1.0 / currentVal
-            "x²" -> currentVal * currentVal
-            "²√x" -> if (currentVal < 0.0) null else sqrt(currentVal)
-            "+/-" -> -currentVal
-            "%" -> currentVal / 100.0
-            else -> currentVal
+            "1/x" -> if (targetVal == 0.0) null else 1.0 / targetVal
+            "x²" -> targetVal * targetVal
+            "²√x" -> if (targetVal < 0.0) null else sqrt(targetVal)
+            "+/-" -> -targetVal
+            "%" -> targetVal / 100.0
+            else -> targetVal
         }
 
+        val formattedTarget = formatFullOrScientificNumber(targetVal)
+
         if (newResultVal == null) {
-            result = if (type == "1/x") "Error (div entre 0)" else "Error (raíz negativa)"
-            lastEvaluated = true
+            topDisplayText = when (type) {
+                "1/x" -> "1/($formattedTarget)"
+                "²√x" -> "√($formattedTarget)"
+                else -> type
+            }
+            mainDisplayText = if (type == "1/x") "Error (div entre 0)" else "Error (raíz negativa)"
+            expression = ""
+            isEvaluated = true
         } else {
-            val formatted = ExpressionEvaluator.formatNum(newResultVal)
+            val formatted = formatFullOrScientificNumber(newResultVal)
+            val stepLabel = when (type) {
+                "1/x" -> "1/($formattedTarget)"
+                "x²" -> "sqr($formattedTarget)"
+                "²√x" -> "√($formattedTarget)"
+                "+/-" -> "negate($formattedTarget)"
+                "%" -> "$formattedTarget%"
+                else -> formatted
+            }
+            topDisplayText = stepLabel
+            mainDisplayText = formatted
             expression = formatted
-            result = formatted
-            lastEvaluated = true
+            isEvaluated = true
         }
+    }
+
+    fun extractLastOperatorAndOperand(expr: String): Pair<String, String>? {
+        val trimmed = expr.trim()
+        if (trimmed.isEmpty()) return null
+        val lastOpIndex = trimmed.indexOfLast { it in listOf('+', '-', '×', '÷', '*', '/') }
+        if (lastOpIndex <= 0 || lastOpIndex == trimmed.length - 1) return null
+        val op = trimmed[lastOpIndex].toString()
+        val operand = trimmed.substring(lastOpIndex + 1).trim()
+        return if (operand.isNotEmpty()) Pair(op, operand) else null
     }
 
     fun onButtonClick(symbol: String) {
         when (symbol) {
             "C" -> {
                 expression = ""
-                result = "0"
-                lastEvaluated = false
+                topDisplayText = ""
+                mainDisplayText = "0"
+                isEvaluated = false
+                lastOperator = null
+                lastOperand = null
             }
             "CE" -> {
                 expression = ""
-                result = "0"
-                lastEvaluated = false
+                mainDisplayText = "0"
+                isEvaluated = false
             }
             "DEL" -> {
-                if (expression.isNotEmpty()) {
+                if (isEvaluated) {
+                    if (mainDisplayText.startsWith("Error")) {
+                        expression = ""
+                        topDisplayText = ""
+                        mainDisplayText = "0"
+                    } else {
+                        expression = mainDisplayText.dropLast(1)
+                        mainDisplayText = if (expression.isEmpty()) "0" else expression
+                        topDisplayText = ""
+                    }
+                    isEvaluated = false
+                } else if (expression.isNotEmpty()) {
                     expression = expression.dropLast(1)
-                    result = if (expression.isEmpty()) "0" else tryEvaluate(expression)
+                    mainDisplayText = if (expression.isEmpty()) "0" else expression
+                }
+            }
+            "." -> {
+                if (isEvaluated) {
+                    expression = "0."
+                    mainDisplayText = "0."
+                    isEvaluated = false
+                } else {
+                    val lastOperatorIndex = expression.indexOfLast { it in listOf('+', '-', '×', '÷', '*', '/') }
+                    val currentSegment = if (lastOperatorIndex >= 0) {
+                        expression.substring(lastOperatorIndex + 1)
+                    } else {
+                        expression
+                    }
+                    if (!currentSegment.contains('.')) {
+                        if (currentSegment.isEmpty() || expression.isEmpty() || expression.last() in listOf('+', '-', '×', '÷', '*', '/')) {
+                            expression += "0."
+                        } else {
+                            expression += "."
+                        }
+                        mainDisplayText = expression
+                    }
                 }
             }
             "=" -> {
-                if (expression.isNotEmpty()) {
-                    val finalResult = tryEvaluate(expression)
-                    result = finalResult
-                    addHistoryItem(expression, finalResult)
-                    lastEvaluated = true
+                if (isEvaluated) {
+                    if (lastOperator != null && lastOperand != null && !mainDisplayText.startsWith("Error")) {
+                        val repeatExpr = "${mainDisplayText} $lastOperator $lastOperand"
+                        val computedRes = evaluateFullExpression(repeatExpr)
+                        topDisplayText = repeatExpr
+                        mainDisplayText = computedRes
+                        addHistoryItem(repeatExpr, computedRes)
+                        expression = if (computedRes.startsWith("Error")) "" else computedRes
+                    }
+                } else if (expression.isNotEmpty()) {
+                    val opPair = extractLastOperatorAndOperand(expression)
+                    if (opPair != null) {
+                        lastOperator = opPair.first
+                        lastOperand = opPair.second
+                    }
+                    val computedRes = evaluateFullExpression(expression)
+                    topDisplayText = expression
+                    mainDisplayText = computedRes
+                    addHistoryItem(expression, computedRes)
+                    expression = if (computedRes.startsWith("Error")) "" else computedRes
+                    isEvaluated = true
                 }
             }
             "1/x", "x²", "²√x", "+/-", "%" -> {
                 applyUnaryFunction(symbol)
             }
             "+", "-", "×", "÷" -> {
-                if (lastEvaluated) {
-                    expression = result
-                    lastEvaluated = false
+                if (isEvaluated) {
+                    expression = if (mainDisplayText.startsWith("Error")) "" else mainDisplayText
+                    isEvaluated = false
                 }
                 if (expression.isNotEmpty()) {
                     val lastChar = expression.last()
@@ -143,15 +286,16 @@ fun CalculatorScreen(modifier: Modifier = Modifier) {
                 } else if (symbol == "-") {
                     expression = "-"
                 }
+                mainDisplayText = expression
             }
-            else -> { // Numbers 0-9 and decimal point
-                if (lastEvaluated) {
+            else -> { // Numbers 0-9
+                if (isEvaluated) {
                     expression = symbol
-                    lastEvaluated = false
+                    isEvaluated = false
                 } else {
                     expression += symbol
                 }
-                result = tryEvaluate(expression)
+                mainDisplayText = expression
             }
         }
     }
@@ -178,7 +322,7 @@ fun CalculatorScreen(modifier: Modifier = Modifier) {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // Top Row: History Popup Button
+                // Top Row: History Popup Button & Memory Indicator
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -210,7 +354,7 @@ fun CalculatorScreen(modifier: Modifier = Modifier) {
 
                     if (memoryValue != null) {
                         Text(
-                            text = "M: ${ExpressionEvaluator.formatNum(memoryValue!!)}",
+                            text = "M: ${formatFullOrScientificNumber(memoryValue!!)}",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -220,31 +364,45 @@ fun CalculatorScreen(modifier: Modifier = Modifier) {
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                // Current Expression & Result Display Area
+                // Display Area (Top line = Input after =, Bottom line = Input while typing / Answer after =)
                 Column(
                     horizontalAlignment = Alignment.End,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    if (expression.isNotEmpty()) {
-                        Text(
-                            text = expression,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.End
-                        )
+                    if (topDisplayText.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(topScrollState),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            Text(
+                                text = topDisplayText,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                maxLines = 1,
+                                softWrap = false,
+                                textAlign = TextAlign.End
+                            )
+                        }
                         Spacer(modifier = Modifier.height(4.dp))
                     }
-                    Text(
-                        text = if (expression.isEmpty()) "0" else result,
-                        style = MaterialTheme.typography.displayMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.End
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(mainScrollState),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        Text(
+                            text = mainDisplayText,
+                            style = MaterialTheme.typography.displayMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false,
+                            textAlign = TextAlign.End
+                        )
+                    }
                 }
             }
         }
@@ -252,6 +410,7 @@ fun CalculatorScreen(modifier: Modifier = Modifier) {
         Spacer(modifier = Modifier.height(8.dp))
 
         // Memory Functions Row (MC, MR, M+, M-, MS)
+        val canModifyMemory = !mainDisplayText.startsWith("Error")
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -260,22 +419,22 @@ fun CalculatorScreen(modifier: Modifier = Modifier) {
             MemoryButton("MC", enabled = memoryValue != null) { memoryValue = null }
             MemoryButton("MR", enabled = memoryValue != null) {
                 memoryValue?.let {
-                    val formatted = ExpressionEvaluator.formatNum(it)
+                    val formatted = formatFullOrScientificNumber(it)
                     expression = formatted
-                    result = formatted
-                    lastEvaluated = true
+                    mainDisplayText = formatted
+                    isEvaluated = false
                 }
             }
-            MemoryButton("M+", enabled = true) {
-                val curVal = result.toDoubleOrNull() ?: 0.0
+            MemoryButton("M+", enabled = canModifyMemory) {
+                val curVal = getDisplayDoubleValue()
                 memoryValue = (memoryValue ?: 0.0) + curVal
             }
-            MemoryButton("M-", enabled = true) {
-                val curVal = result.toDoubleOrNull() ?: 0.0
+            MemoryButton("M-", enabled = canModifyMemory) {
+                val curVal = getDisplayDoubleValue()
                 memoryValue = (memoryValue ?: 0.0) - curVal
             }
-            MemoryButton("MS", enabled = true) {
-                val curVal = result.toDoubleOrNull() ?: 0.0
+            MemoryButton("MS", enabled = canModifyMemory) {
+                val curVal = getDisplayDoubleValue()
                 memoryValue = curVal
             }
         }
@@ -363,9 +522,10 @@ fun CalculatorScreen(modifier: Modifier = Modifier) {
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
                                         .clickable {
-                                            expression = item.expression
-                                            result = item.result
-                                            lastEvaluated = true
+                                            topDisplayText = item.expression
+                                            mainDisplayText = item.result
+                                            expression = item.result
+                                            isEvaluated = true
                                             showHistoryDialog = false
                                         }
                                         .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -502,30 +662,24 @@ private fun KeypadButton(
     }
 }
 
-private fun tryEvaluate(expr: String): String {
-    val trimmed = expr.trim()
-    if (trimmed.isEmpty()) return "0"
-    try {
-        val res = ExpressionEvaluator.evaluate(trimmed, emptyMap())
-        if (res is EvalResult.Success) {
-            return res.formattedResult
-        } else if (res is EvalResult.DivisionByZero) {
-            return "Error (div entre 0)"
-        }
+fun formatFullOrScientificNumber(value: Double): String {
+    if (value.isNaN()) return "Error (indefinido)"
+    if (value.isInfinite()) return "Error (infinito)"
 
-        // For live preview while typing, strip trailing operators if incomplete expression
-        var cleanExpr = trimmed
-        while (cleanExpr.isNotEmpty() && cleanExpr.last() in listOf('+', '-', '×', '÷', '*', '/')) {
-            cleanExpr = cleanExpr.dropLast(1).trim()
-        }
-        if (cleanExpr.isNotEmpty()) {
-            val prevRes = ExpressionEvaluator.evaluate(cleanExpr, emptyMap())
-            if (prevRes is EvalResult.Success) {
-                return prevRes.formattedResult
-            }
-        }
-    } catch (_: Exception) {
-        // Fallback
+    val absVal = abs(value)
+
+    // Exponential / Scientific notation ("the thing with the e") for very large or very small numbers
+    if (absVal != 0.0 && (absVal >= 1e11 || absVal < 1e-7)) {
+        val scFmt = DecimalFormat("0.######E0", DecimalFormatSymbols(Locale.US))
+        return scFmt.format(value).replace("E", "e")
     }
-    return "0"
+
+    // Exact integer
+    if (value % 1.0 == 0.0 && absVal < 1e11) {
+        return value.toLong().toString()
+    }
+
+    // Standard decimal format showing full precision up to 10 decimals, stripping trailing zeros
+    val df = DecimalFormat("0.##########", DecimalFormatSymbols(Locale.US))
+    return df.format(value)
 }
