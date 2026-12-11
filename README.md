@@ -44,7 +44,7 @@ Para instalar y utilizar la aplicación en un dispositivo Android se requiere:
 * **Permisos:** Habilitar la opción *"Instalar aplicaciones de origen desconocido"* en los ajustes del dispositivo para instalar el archivo `.apk`.
 
 ## 5. Cómo instalar el .apk
-1. Descarga el archivo [`mathapp.apk`](https://github.com/RencriptedP2/MathApp/raw/main/mathapp.apk) directamente desde la raíz de este repositorio (o desde la sección de Releases).
+1. Ve a la sección de [**Releases**](https://github.com/RencriptedP2/MathApp/releases) de este repositorio y descarga el archivo `mathapp.apk` de la última versión disponible.
 2. Abre el archivo descargado desde el gestor de archivos o las notificaciones de tu dispositivo Android.
 3. Si el sistema lo solicita, concede el permiso **"Permitir desde esta fuente"**.
 4. Presiona **Instalar** y abre **MathApp** desde tu cajón de aplicaciones.
@@ -71,10 +71,8 @@ MathApp/
 ├── gradle/                 # Wrapper y configuración de versiones de Gradle
 ├── build.gradle.kts        # Configuración de compilación a nivel de proyecto
 ├── settings.gradle.kts     # Definición de módulos del proyecto
-├── mathapp.apk             # Instalador compilado listo para Android
-├── app-debug.apk           # Compilación de depuración
 ├── img1.png - img4.png     # Capturas de pantalla de los módulos
-└── README.md               # Documentación principal del repositorio
+└── README.md               # Documentación del proyecto
 ```
 
 ## 8. Cómo compilarla y ejecutarla en un dispositivo
@@ -89,8 +87,7 @@ MathApp/
 
 ## 9. Release y enlace de descarga
 * **Versión actual:** `v1.0.0` (Android `.apk`)
-* **Descarga directa del APK:** [Descargar mathapp.apk](https://github.com/RencriptedP2/MathApp/raw/main/mathapp.apk)
-* **Repositorio y Releases:** [https://github.com/RencriptedP2/MathApp/releases](https://github.com/RencriptedP2/MathApp/releases)
+* **Página de descargas (Releases):** [Descargar última versión desde GitHub Releases](https://github.com/RencriptedP2/MathApp/releases)
 
 ## Datos
 **MathApp** funciona de manera completamente local (*offline*) y **no requiere ni utiliza una base de datos externa** (como Firestore, Realtime Database o SQLite). Todos los cálculos, conversiones, memorias (`MC`, `MR`, `M+`, `M-`, `MS`) e historial temporal de operaciones se gestionan en memoria durante la sesión activa mediante **Compose State** y **ViewModel**, sin almacenar datos personales del usuario.
